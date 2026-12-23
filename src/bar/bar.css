@@ -1,0 +1,18 @@
+/* The doorbell bar app (com.family.ringtv.bar): a transparent overlay window over another app. Only
+   the bar is drawn; everything around it shows the app underneath. */
+html,
+body,
+#app,
+.screen {
+  background: transparent !important;
+}
+
+/* A changed still picture fades in over the one shown (stillThumb.tsx STILL_FADE_MS). */
+.bar-still-in {
+  animation: bar-still-in 300ms linear both;
+}
+
+@keyframes bar-still-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

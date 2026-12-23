@@ -1,0 +1,91 @@
+@font-face { font-family: RingSans; font-weight: 300; src: url(assets/fonts/safe_font_ring_sans_light.ttf) format("truetype"); }
+@font-face { font-family: RingSans; font-weight: 400; src: url(assets/fonts/safe_font_ring_sans_regular.ttf) format("truetype"); }
+@font-face { font-family: RingSans; font-weight: 500; src: url(assets/fonts/safe_font_ring_sans_medium.ttf) format("truetype"); }
+@font-face { font-family: RingSans; font-weight: 700; src: url(assets/fonts/safe_font_ring_sans_bold.ttf) format("truetype"); }
+@font-face { font-family: RingIcons; font-weight: 400; src: url(assets/fonts/rs_iconfont.ttf) format("truetype"); }
+
+:root,
+[data-theme="dark"] {
+  --bg: #121212;
+  --glow-tl: url(assets/glow/glow-dark-tl.png);
+  --glow-br: url(assets/glow/glow-dark-br.png);
+  --surface: #282b2f;
+  --text: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.65);
+  --border: rgba(255, 255, 255, 0.10);
+  --accent: #1998d5;
+  --primary: #0074c2;
+  --negative: #d4231a;
+  --positive: #178019;
+  --caution: #fdd835;
+  --on-primary: #ffffff;
+  --scrim: rgba(0, 0, 0, 0.70);
+  /* Overlays drawn on live video: light on dark in both themes. */
+  --overlay-bg: rgba(0, 0, 0, 0.72);
+  --overlay-text: #ffffff;
+  --overlay-text-2: rgba(255, 255, 255, 0.85);
+  --overlay-bg-soft: rgba(0, 0, 0, 0.45);
+  --overlay-hover: rgba(255, 255, 255, 0.25);
+  --overlay-pill: rgba(90, 90, 90, 0.95);
+  /* The SNAPSHOT badge: the same grey, about 58% as opaque, so the picture shows through. */
+  --overlay-pill-soft: rgba(90, 90, 90, 0.55);
+  /* Behind text on video (staging): dark at the top edge, clear below. */
+  --overlay-gradient: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0));
+  /* Behind a partner logo drawn for light backgrounds (the Philips Hue mark). */
+  --logo-plate: #ffffff;
+}
+
+[data-theme="light"] {
+  --bg: #fafbfc;
+  --glow-tl: url(assets/glow/glow-light-tl.png);
+  --glow-br: url(assets/glow/glow-light-br.png);
+  --surface: #ffffff;
+  --text: #424242;
+  --text-2: #737578;
+  --border: rgba(66, 66, 66, 0.10);
+  --accent: #1998d5;
+  --primary: #0074c2;
+  --negative: #d4231a;
+  --positive: #178019;
+  --caution: #fdd835;
+  --on-primary: #ffffff;
+  --scrim: rgba(0, 0, 0, 0.50);
+  --overlay-bg: rgba(0, 0, 0, 0.72);
+  --overlay-text: #ffffff;
+  --overlay-text-2: rgba(255, 255, 255, 0.85);
+  --overlay-bg-soft: rgba(0, 0, 0, 0.45);
+  --overlay-hover: rgba(255, 255, 255, 0.25);
+  --overlay-pill: rgba(90, 90, 90, 0.95);
+  /* The SNAPSHOT badge: the same grey, about 58% as opaque, so the picture shows through. */
+  --overlay-pill-soft: rgba(90, 90, 90, 0.55);
+  /* Behind text on video (staging): dark at the top edge, clear below. */
+  --overlay-gradient: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0));
+  --logo-plate: #ffffff;
+}
+
+html {
+  font-size: 28px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: RingSans, sans-serif;
+  font-size: 28px;
+  font-weight: 400;
+}
+
+.rs-icon {
+  font-family: RingIcons;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+  display: inline-block;
+}
+
+/* The plain ring, for items without a motion ring of their own (multi-view tiles, live controls). */
+.focused {
+  outline: 6px solid var(--accent);
+  outline-offset: 4px;
+}

@@ -1,0 +1,7 @@
+{
+  "id": "com.family.ringtv.hue",
+  "description": "Doorbell lights (Philips Hue)",
+  "services": [
+    { "name": "com.family.ringtv.hue", "description": "Doorbell lights (Philips Hue)" }
+  ]
+}

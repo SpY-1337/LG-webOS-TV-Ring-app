@@ -1,0 +1,16 @@
+const util = require('util');
+util.isDate ??= (d) => d instanceof Date;
+util.isRegExp ??= (r) => r instanceof RegExp;
+util.isArray ??= Array.isArray;
+util.isFunction ??= (f) => typeof f === 'function';
+util.isString ??= (s) => typeof s === 'string';
+util.isNumber ??= (n) => typeof n === 'number';
+util.isObject ??= (o) => o !== null && typeof o === 'object';
+util.isBuffer ??= Buffer.isBuffer;
+util.isNullOrUndefined ??= (v) => v == null;
+util.isUndefined ??= (v) => v === undefined;
+util.isError ??= (e) => e instanceof Error;
+util.isPrimitive ??= (v) => v === null || (typeof v !== 'object' && typeof v !== 'function');
+util.isBoolean ??= (b) => typeof b === 'boolean';
+util.isSymbol ??= (s) => typeof s === 'symbol';
+util.isNull ??= (v) => v === null;

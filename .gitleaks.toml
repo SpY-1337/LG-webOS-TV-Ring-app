@@ -1,0 +1,4 @@
+title = "Ring TV secret scanning"
+
+[extend]
+useDefault = true

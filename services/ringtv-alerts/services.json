@@ -1,0 +1,7 @@
+{
+  "id": "com.family.ringtv.alerts",
+  "description": "Doorbell alerts and the Ring login",
+  "services": [
+    { "name": "com.family.ringtv.alerts", "description": "Doorbell alerts and the Ring login" }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "com.family.ringtv.alerts",
+  "version": "1.0.0",
+  "description": "Doorbell alerts with Ring closed, and the TV's Ring login holder, for Ring for LG TV",
+  "main": "service.js"
+}

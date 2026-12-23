@@ -1,0 +1,2695 @@
+/* App shell, screen stack, dialogs and the login screens. Chromium 68: no flex `gap`, no `inset`. */
+
+html,
+body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+
+#app {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+
+.screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  /* Its own stacking context, so the screen's corner glow (z-index -1) paints above this
+     background and below the content. */
+  isolation: isolate;
+}
+
+/* Full-screen video screens, and the gaps of multi-view and shuffle when the glow is off. */
+.screen[data-route="live"],
+.screen[data-route="doorbell"],
+.screen[data-route="player"],
+.screen[data-route="multiview"],
+.screen[data-route="shuffle"] {
+  background: #000;
+}
+
+/* ---- Corner glow (Task 28): one per screen, behind its content, all phase-locked to one app clock
+   (CornerGlow sets animation-delay), so the glow looks continuous as screens change. Pre-made
+   dithered images (no gradients: they banded on the TV); only opacity animates. ---- */
+.glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  /* Covers the black of the multi-view and shuffle screens, so the glow shows in their gaps. */
+  background: var(--bg);
+}
+
+.glow-c {
+  position: absolute;
+  width: 1000px;
+  height: 1000px;
+  background-repeat: no-repeat;
+  background-size: 1000px 1000px;
+  will-change: opacity;
+}
+
+.glow-tl {
+  left: 0;
+  top: 0;
+  background-image: var(--glow-tl);
+  animation: glow-tl 45s ease-in-out infinite;
+}
+
+.glow-br {
+  right: 0;
+  bottom: 0;
+  background-image: var(--glow-br);
+  animation: glow-br 45s ease-in-out infinite;
+}
+
+@keyframes glow-tl {
+  0%, 100% { opacity: .45; }
+  50% { opacity: 1; }
+}
+
+@keyframes glow-br {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .45; }
+}
+
+/* Covered screens stay laid out (keeping scroll and focus) but are not painted. */
+.screen-covered {
+  visibility: hidden;
+}
+
+/* ---- Buttons and fields ---- */
+
+.btn {
+  box-sizing: border-box;
+  height: 88px;
+  padding: 0 48px;
+  font-family: inherit;
+  font-size: 32px;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 44px;
+  cursor: pointer;
+}
+
+.btn-primary {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.btn-disabled {
+  opacity: 0.6;
+}
+
+/* A button's icon (40 px) sits before its label. */
+.btn-icon {
+  margin-right: 16px;
+  vertical-align: middle;
+}
+
+.btn-label {
+  vertical-align: middle;
+}
+
+/* ---- Icon sizes: 32 / 40 / 56 only (the Ring logo is a brand mark, not an icon size). ---- */
+
+.icon-32 { font-size: var(--icon-s); }
+.icon-40 { font-size: var(--icon-m); }
+.icon-56 { font-size: var(--icon-l); }
+
+.field {
+  display: block;
+  margin-bottom: 28px;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 28px;
+  color: var(--text-2);
+}
+
+.field-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 88px;
+  padding: 0 24px;
+  font-family: inherit;
+  font-size: 36px;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+}
+
+.field-input:focus {
+  border-color: var(--accent);
+}
+
+/* Wears the field's focus ring (an <input> cannot have one as a pseudo-element). */
+.field-box {
+  display: block;
+  border-radius: 8px;
+}
+
+/* ---- Login, code and loading screens ---- */
+
+.auth {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.auth-logo {
+  margin-bottom: 24px;
+  font-size: 96px;
+  color: var(--accent);
+}
+
+.auth-title {
+  margin: 0 0 24px;
+  font-size: 56px;
+  font-weight: 500;
+}
+
+.auth-prompt {
+  max-width: 1100px;
+  margin: 0 0 24px;
+  font-size: 32px;
+  color: var(--text-2);
+}
+
+.auth-form {
+  width: 800px;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+.auth-form .btn {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.auth-error {
+  max-width: 900px;
+  min-height: 40px;
+  margin: 24px 0 0;
+  font-size: 30px;
+  color: var(--negative);
+}
+
+.loading-text {
+  margin: 0;
+  font-size: 36px;
+  color: var(--text-2);
+}
+
+.loading-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.loading-error .btn {
+  margin-top: 40px;
+  min-width: 360px;
+}
+
+/* ---- Yes/No dialog ---- */
+
+.dialog-scrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--scrim);
+}
+
+.dialog {
+  min-width: 720px;
+  padding: 56px 64px;
+  text-align: center;
+  background: var(--surface);
+  border-radius: 16px;
+}
+
+.dialog-message {
+  margin: 0 0 48px;
+  font-size: 40px;
+  font-weight: 500;
+}
+
+.dialog-buttons .btn {
+  min-width: 220px;
+  margin: 0 16px;
+}
+
+/* ---- Notice slot: the doorbell bar, top centre over whatever screen is open ---- */
+
+/*
+ * Above every screen (a live view's own layers reach z-index 6), under the Yes/No dialog. The slot
+ * itself is only as big as the bar, so the screen underneath stays fully visible around it.
+ */
+.notice {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  z-index: 90;
+  width: 1280px;
+  margin-left: -640px;
+}
+
+/*
+ * Slightly see-through, light on dark in both themes (the overlay tokens). 1280 wide: room for the
+ * 240 x 135 thumbnail, a name of ~30 characters at 40px and Watch; a longer name ends in an ellipsis.
+ */
+.dbar {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: 22px 32px 22px 22px;
+  border-radius: 28px;
+  background: var(--overlay-bg);
+  color: var(--overlay-text);
+}
+
+.dbar-thumb {
+  position: relative;
+  flex: none;
+  width: 240px;
+  height: 135px;
+  margin-right: 28px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--overlay-bg-soft);
+}
+
+.dbar-still,
+.dbar-video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dbar-text {
+  flex: 1;
+  min-width: 0;
+  margin-right: 28px;
+}
+
+.dbar-title {
+  display: flex;
+  align-items: center;
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 700;
+}
+
+.dbar-icon {
+  flex: none;
+  margin-right: 14px;
+  color: var(--accent);
+}
+
+.dbar-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dbar-when {
+  margin-top: 6px;
+  font-size: 30px;
+  line-height: 38px;
+  color: var(--overlay-text-2);
+  white-space: nowrap;
+}
+
+.dbar .btn {
+  flex: none;
+  min-width: 200px;
+}
+
+/* Under the bar's right end, on its own pill so it reads over light screens too. */
+.dbar-hint {
+  position: absolute;
+  right: 32px;
+  top: 100%;
+  margin-top: 12px;
+  padding: 4px 20px;
+  border-radius: 24px;
+  font-size: 28px;
+  line-height: 36px;
+  background: var(--overlay-bg);
+  color: var(--overlay-text-2);
+}
+
+/* ---- Placeholders (replaced by later tasks) ---- */
+
+.placeholder {
+  padding: 80px 96px;
+}
+
+.placeholder-title {
+  margin: 0 0 32px;
+  font-size: 48px;
+  font-weight: 500;
+}
+
+.placeholder-subtitle {
+  margin: 24px 0 12px;
+  font-size: 32px;
+  color: var(--text-2);
+}
+
+.placeholder-list {
+  margin: 0;
+  padding-left: 40px;
+  font-size: 32px;
+}
+
+/* ---- Dashboard ---- */
+
+.dash {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.dash-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 120px;
+  padding: 0 60px;
+}
+
+.dash-logo {
+  font-size: 72px;
+  color: var(--accent);
+}
+
+.dash-bar-btns .btn {
+  margin-left: 24px;
+}
+
+.dash-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  /* Room above the first row for a focused card's growth and ring. */
+  padding: 24px 60px 40px;
+}
+
+.loc-head {
+  margin: 16px 0 20px;
+  font-size: 36px;
+  font-weight: 500;
+}
+
+.cam-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-gap: 24px;
+  margin-bottom: 24px;
+}
+
+.cam-cell {
+  min-width: 0;
+}
+
+/* No overflow clip here: the focus ring sits outside the card. The media clips its own corners. */
+.cam-card {
+  box-sizing: border-box;
+  min-width: 0;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.cam-media {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px 14px 0 0;
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--border);
+}
+
+.cam-snap {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cam-placeholder {
+  font-size: var(--icon-l);
+  color: var(--text-2);
+}
+
+.cam-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 16px;
+  font-size: 28px;
+  border-radius: 20px;
+  color: var(--on-primary);
+  background: var(--negative);
+}
+
+.cam-badge .rs-icon {
+  font-size: var(--icon-s);
+  vertical-align: middle;
+}
+
+.cam-info {
+  display: flex;
+  align-items: center;
+  height: 72px;
+  padding: 0 20px;
+  font-size: 30px;
+  font-weight: 500;
+}
+
+.cam-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cam-lock,
+.cam-battery {
+  flex: none;
+  margin-left: 14px;
+  font-size: var(--icon-s);
+  color: var(--text-2);
+}
+
+/* ---- Live view (black in both themes) ---- */
+
+.live {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  color: #fff;
+}
+
+/* Holds a <video> handed over from the doorbell bar (LiveVideo `adopt`), laid out like .live-video. */
+.live-video-host,
+.live-video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+/* Staging: a soft gradient band behind the top text, fading with it. */
+.live-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 40px 48px 80px;
+  background: var(--overlay-gradient);
+  font-size: 36px;
+  font-weight: 600;
+  text-shadow: 0 2px 6px #000;
+}
+
+.live-pill {
+  display: inline-block;
+  margin-left: 24px;
+  padding: 4px 20px;
+  font-size: 28px;
+  font-weight: 700;
+  color: #fff;
+  background: #e11d2e;
+  border-radius: 24px;
+}
+
+.live-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.live-unavailable {
+  background: #000;
+}
+
+.live-message {
+  max-width: 1200px;
+  margin: 0 0 40px;
+  font-size: 40px;
+  line-height: 1.3;
+}
+
+.live-still {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+/* Auto-hiding overlays: they ease in like an entrance and ease out like an exit (motion.css). */
+.live-top,
+.live-weak,
+.mv-name,
+.mv-signal,
+.mv-bar,
+.sh-label,
+.doorbell-banner,
+.zoom-chrome,
+.cb {
+  opacity: 1;
+  transition: opacity var(--t-enter) var(--ease-out);
+}
+.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-exit) var(--ease-in);
+}
+
+.live-paused {
+  background: var(--overlay-pill);
+}
+
+/*
+ * The bar's width is its buttons' slots: --cb-w for the set the modifiers below pick, plus
+ * --cb-info for Camera info, --cb-move for Move and --cb-light for Light. It stays centred (margin-left
+ * is minus half the width). With every button (Camera settings, Move and Light too) it is 1800px.
+ */
+.cb {
+  --cb-w: 448px;
+  --cb-info: 0px;
+  --cb-move: 0px;
+  --cb-light: 0px;
+  position: absolute;
+  left: 50%;
+  bottom: 48px;
+  z-index: 4;
+  margin-left: calc((var(--cb-w) + var(--cb-info) + var(--cb-move) + var(--cb-light)) / -2);
+  width: calc(var(--cb-w) + var(--cb-info) + var(--cb-move) + var(--cb-light));
+  box-sizing: border-box;
+  padding: 24px 0;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  background: var(--overlay-bg);
+  color: var(--overlay-text);
+  border-radius: 48px;
+}
+
+.cb-btn {
+  position: relative;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  font-size: var(--icon-m);
+  line-height: 1;
+  color: var(--overlay-text);
+  background: transparent;
+  border: 4px solid transparent;
+  border-radius: 28px;
+}
+.cb-btn.focused {
+  border-color: var(--overlay-text);
+  background: var(--overlay-hover);
+}
+.cb-glyph {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity var(--t-focus) var(--ease-out), transform var(--t-focus) var(--ease-overshoot);
+}
+.cb-glyph.on {
+  opacity: 1;
+  transform: scale(1);
+}
+.cb-stop {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: 0 auto;
+  background: var(--overlay-text);
+  border-radius: 4px;
+}
+
+.live-stopped {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--overlay-bg-soft);
+}
+.live-play {
+  box-sizing: border-box;
+  width: 200px;
+  height: 200px;
+  padding: 0;
+  font-size: 110px;
+  line-height: 1;
+  color: var(--overlay-text);
+  background: var(--overlay-bg);
+  border: 6px solid transparent;
+  border-radius: 100px;
+}
+.live-play.focused {
+  border-color: var(--overlay-text);
+}
+
+/* ---- Multi-view (black in both themes). Tiles are placed by MultiView's inline px rects. ---- */
+
+.mv {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: #fff;
+}
+
+.mv-tile {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #000;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.mv-media,
+.mv-video {
+  position: absolute;
+  object-fit: contain;
+  background: #000;
+}
+
+.mv-media {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The one shared <video>, laid over the focused tile (its rect comes inline). */
+.mv-video {
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Labels sit above the shared video: tiles make no stacking context of their own. */
+.mv-name {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  left: 20px;
+  right: 20px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 30px;
+  font-weight: 600;
+  text-shadow: 0 2px 6px #000;
+}
+
+.mv-status {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 30px;
+  line-height: 1.3;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.mv-unavailable {
+  background: #000;
+}
+
+/* "Making this camera smooth…" while a tile takes the smooth slot (never auto-hidden). */
+.mv-swap {
+  font-size: 30px;
+  color: var(--overlay-text);
+  background: var(--overlay-bg-soft);
+}
+
+/* Over the tiles along the bottom edge; it shows and hides with the tile labels (Multi-view). */
+.mv-bar {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 128px;
+  box-sizing: border-box;
+  padding: 0 48px;
+  display: flex;
+  align-items: center;
+  background: var(--overlay-bg-soft);
+}
+
+.mv-bar .btn {
+  flex: none;
+  color: #fff;
+  background: #282b2f;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.mv-note {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 32px;
+  font-size: 28px;
+  line-height: 1.3;
+  color: var(--overlay-text-2);
+  text-shadow: 0 2px 6px #000;
+}
+
+/* ---- Multi-view camera picker ---- */
+
+.mvp {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 48px 96px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mvp-title {
+  margin: 0 0 12px;
+  font-size: 48px;
+  font-weight: 500;
+}
+
+.mvp-hint {
+  margin: 0 0 32px;
+  font-size: 30px;
+  color: var(--text-2);
+}
+
+.mvp-hint-top {
+  margin-bottom: 8px;
+}
+
+.mvp-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 96px;
+  grid-gap: 20px 32px;
+  align-content: start;
+  /* Room for a focused row's growth and ring. */
+  padding: 24px;
+  margin: -14px -14px 0;
+}
+
+.mvp-cell {
+  display: flex;
+  min-width: 0;
+}
+
+.mvp-cell > .mvp-row {
+  flex: 1;
+}
+
+.mvp-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 28px;
+  font-family: inherit;
+  font-size: 32px;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.mvp-box {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin-right: 24px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--icon-s);
+  color: var(--on-primary);
+  border: 3px solid var(--text-2);
+  border-radius: 8px;
+}
+
+.mvp-box-on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.mvp-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mvp-place {
+  flex: none;
+  margin-left: 16px;
+  font-size: 28px;
+  color: var(--text-2);
+}
+
+.mvp-bar {
+  flex: none;
+  height: 168px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* ---- Wi-Fi signal badge and privacy cover state ---- */
+
+.signal {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  white-space: nowrap;
+}
+
+.signal-label {
+  margin-left: 10px;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.signal-strong .rs-icon {
+  color: var(--positive, #1f9d55);
+}
+
+.signal-medium .rs-icon {
+  color: #e0a100;
+}
+
+.signal-poor .rs-icon {
+  color: var(--negative);
+}
+
+.cam-signal {
+  margin-left: 14px;
+  font-size: var(--icon-s);
+}
+
+.cam-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 28px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.cam-cover-icon {
+  font-size: var(--icon-l);
+  margin-bottom: 8px;
+}
+
+.cam-nosnap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 16px;
+  font-size: 28px;
+  line-height: 1.2;
+  text-align: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.live-signal {
+  margin-left: 28px;
+  font-size: var(--icon-s);
+  vertical-align: middle;
+}
+
+.live-weak {
+  position: absolute;
+  top: 112px;
+  left: 48px;
+  max-width: 1200px;
+  font-size: 32px;
+  font-weight: 600;
+  text-shadow: 0 2px 6px #000;
+  color: #ffd166;
+}
+
+.live-sub {
+  font-size: 34px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.mv-signal {
+  position: absolute;
+  z-index: 2;
+  bottom: 14px;
+  right: 20px;
+  font-size: var(--icon-s);
+  text-shadow: 0 2px 6px #000;
+}
+
+/* ---- History and recording player ---- */
+
+.hist {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 40px 96px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hist-title {
+  margin: 0 0 10px;
+  font-size: 48px;
+  font-weight: 500;
+}
+
+.hist-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  /* Room for a focused chip's growth and ring. */
+  padding: 20px;
+  margin: 0 -20px 0;
+}
+
+.hist-chip {
+  flex: none;
+  margin-right: 20px;
+  padding: 12px 32px;
+  font: inherit;
+  font-size: 30px;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 40px;
+}
+
+.hist-chip-on {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.hist-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for a focused row's growth and ring. */
+  padding: 14px 24px 24px;
+  margin: 0 -24px;
+}
+
+.hist-row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 132px;
+  margin-bottom: 16px;
+  padding: 10px 24px 10px 10px;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+}
+
+.hist-thumb {
+  flex: none;
+  width: 172px;
+  height: 108px;
+  margin-right: 28px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hist-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hist-noimg {
+  font-size: var(--icon-l);
+  color: var(--text-2);
+}
+
+.hist-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hist-label {
+  font-size: 34px;
+  font-weight: 500;
+}
+
+.hist-icon {
+  font-size: var(--icon-s);
+  color: var(--accent);
+}
+
+.hist-meta {
+  margin-top: 6px;
+  font-size: 28px;
+  color: var(--text-2);
+}
+
+/*
+ * Ring's AI description: a third line in the row's fixed 132px (its 108px content box, the thumbnail's
+ * height). Such rows set their line heights so the three lines fill exactly that, and the list shows
+ * as many rows as before; rows without one keep their old layout.
+ */
+.hist-row-ai .hist-label {
+  line-height: 38px;
+}
+
+.hist-row-ai .hist-meta {
+  margin-top: 2px;
+  line-height: 34px;
+}
+
+.hist-desc {
+  margin-top: 0;
+  font-size: 28px;
+  line-height: 34px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hist-ai {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.hist-norec {
+  flex: none;
+  font-size: 28px;
+  color: var(--text-2);
+}
+
+.hist-msg {
+  font-size: 32px;
+  color: var(--text-2);
+}
+
+/* Recording player (black in both themes) */
+.player {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  color: #fff;
+}
+
+.player-head {
+  padding: 32px 96px 16px;
+  display: flex;
+  align-items: baseline;
+}
+
+.player-title {
+  font-size: 40px;
+  font-weight: 500;
+  margin-right: 28px;
+}
+
+.player-sub {
+  font-size: 30px;
+  opacity: 0.75;
+}
+
+/* Ring's AI description under the head: up to 3 lines (max-height, as Chromium 68 has no line-clamp). */
+.player-desc {
+  margin: 0;
+  padding: 0 96px 16px;
+  font-size: 30px;
+  line-height: 38px;
+  max-height: 114px;
+  overflow: hidden;
+  flex: none;
+}
+
+.player-ai {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.player-desc-text {
+  opacity: 0.75;
+}
+
+.player-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.player-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+.player-msg {
+  font-size: 36px;
+  padding: 0 96px;
+  text-align: center;
+}
+
+/* A recording the TV could not play: the message, then Back. */
+.player-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.player-error .player-msg {
+  margin: 0 0 40px;
+}
+
+.player-paused {
+  position: absolute;
+  font-size: 120px;
+  opacity: 0.85;
+}
+
+.player-bar {
+  display: flex;
+  align-items: center;
+  padding: 16px 96px 8px;
+}
+
+.player-track {
+  flex: 1;
+  height: 12px;
+  margin-right: 28px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+
+.player-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.player-time {
+  font-size: 30px;
+}
+
+.player-hint {
+  margin: 0;
+  padding: 0 96px 28px;
+  font-size: 28px;
+  opacity: 0.7;
+}
+
+/* How to zoom, after the skip and pause hint on the same line. */
+.player-zoom-hint {
+  margin-left: 32px;
+}
+
+/* On the hint's line, so the video does not resize when it appears. */
+.player-loading {
+  margin-left: 32px;
+  font-weight: 500;
+}
+
+.doorbell {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+/*
+ * The banner has a fixed height (176px: 28 + 64 + 8 + 40 + 36) so the live view's control bar and
+ * Replies panel can sit above it: Reply and Siren are never under the banner. The siren's own
+ * overlay (.siren-box, Stop siren) is at the top right, above everything.
+ */
+.doorbell-banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  height: 176px;
+  padding: 28px 208px 36px;
+  background: var(--overlay-bg);
+  color: var(--overlay-text);
+  text-align: center;
+  z-index: 5;
+}
+.doorbell-title {
+  font-size: 52px;
+  line-height: 64px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.doorbell-hint {
+  margin-top: 8px;
+  font-size: 32px;
+  line-height: 40px;
+  color: var(--overlay-text-2);
+}
+/* 176px banner + 24px gap. */
+.doorbell .cb {
+  bottom: 200px;
+}
+/* The zoom badge and map (bottom right) sit above the banner too, level with the lifted bar. */
+.doorbell .zoom-chrome {
+  bottom: 200px;
+}
+/* Above the lifted bar: 200px + 104px bar (24 + 56 + 24) + 24px gap. */
+.doorbell .replies {
+  bottom: 328px;
+}
+
+/* ---- Settings ---- */
+
+/* Taller than the screen with Doorbell alerts: the focused item scrolls into view. */
+.set {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 40px 96px 40px;
+  overflow-y: auto;
+}
+
+.set-title {
+  margin: 0 0 16px;
+  font-size: 48px;
+  font-weight: 500;
+}
+
+.set-sec {
+  margin-bottom: 24px;
+}
+
+.set-head {
+  margin: 0 0 12px;
+  font-size: 36px;
+  font-weight: 500;
+}
+
+.set-opts {
+  display: flex;
+}
+
+.set-opt {
+  margin-right: 20px;
+  padding: 12px 40px;
+  font: inherit;
+  font-size: 30px;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 40px;
+  cursor: pointer;
+}
+
+.set-opt-on {
+  border-color: var(--primary);
+}
+
+.set-check {
+  margin-right: 12px;
+  font-size: var(--icon-s);
+  color: var(--accent);
+}
+
+.set-app {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.set-logo {
+  margin-right: 24px;
+  font-size: 64px;
+  color: var(--accent);
+}
+
+.set-name {
+  font-size: 32px;
+  font-weight: 500;
+}
+
+.set-version {
+  font-size: 28px;
+  color: var(--text-2);
+}
+
+.set-note {
+  max-width: 1500px;
+  margin: 0 0 10px;
+  font-size: 28px;
+  line-height: 1.3;
+  color: var(--text-2);
+}
+
+.set-gap {
+  display: inline-block;
+  width: 24px;
+  flex: none;
+}
+
+/* Settings → Doorbell alerts: a label, then its choices, on one row each. */
+.alerts-text {
+  margin-bottom: 16px;
+}
+
+.alerts-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.alerts-label {
+  flex: none;
+  width: 260px;
+  font-size: 30px;
+  color: var(--text-2);
+}
+
+.alerts-hint {
+  margin-top: 4px;
+}
+
+.alerts-pair {
+  display: flex;
+  align-items: center;
+  max-width: 1600px;
+  margin-bottom: 12px;
+}
+
+.alerts-line {
+  margin: 0 0 8px;
+  font-size: 30px;
+  line-height: 1.3;
+}
+
+.alerts-status {
+  display: flex;
+  align-items: center;
+}
+
+/* A setting that couldn't be read or saved. */
+.alerts-warn {
+  color: var(--negative);
+}
+
+/* "This TV shows the doorbell bar over other apps." above the style choice. */
+.alerts-bar {
+  margin-bottom: 16px;
+}
+
+.alerts-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 16px;
+  border-radius: 50%;
+  background: var(--text-2);
+}
+
+.alerts-dot-on {
+  background: var(--accent);
+}
+
+/* Settings → Doorbell lights entry */
+.set-hue {
+  display: flex;
+  align-items: center;
+}
+
+.set-hue-head {
+  margin: 0 24px 0 0;
+}
+
+.set-sub {
+  font-size: 28px;
+  color: var(--text-2);
+}
+
+/* ---- Camera info (from Live View; read-only for a shared camera) and Camera settings (owned) ---- */
+.cs-head {
+  margin-bottom: 32px;
+}
+
+.cs-title {
+  margin-bottom: 4px;
+}
+
+.cs-sub {
+  font-size: 30px;
+  color: var(--text-2);
+}
+
+/* The reload on entry failed: the values below are the cached ones. */
+.cs-note {
+  margin-top: 12px;
+  font-size: 28px;
+  color: var(--text-2);
+}
+
+.cs-rows {
+  max-width: 1200px;
+}
+
+/* A label on the left, Ring's value on the right; a hairline between rows. */
+.cs-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 20px 0;
+  border-bottom: 2px solid var(--border);
+  font-size: 32px;
+}
+
+.cs-label {
+  margin-right: 48px;
+  color: var(--text-2);
+}
+
+.cs-value {
+  font-weight: 500;
+  color: var(--text);
+  text-align: right;
+}
+
+.cs-value.cs-none {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.cs-missing {
+  font-size: 32px;
+}
+
+/* Camera settings: the controls on the left, About this camera on the right, so the page fits on screen. */
+.cs-cols {
+  display: flex;
+  align-items: flex-start;
+}
+
+.cs-col {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.cs-col + .cs-col {
+  margin-left: 96px;
+}
+
+.cs-sec-head {
+  margin-top: 32px;
+}
+
+/* A row that is a control looks the same; it takes the focus ring (motion.css). */
+.cs-row.cs-ctl {
+  cursor: pointer;
+}
+
+.cs-sep {
+  margin: 16px 0 4px;
+}
+
+/* Under a row: Couldn't save — still …, Couldn't refresh just now, Couldn't load volumes. */
+.cs-msg {
+  margin: 8px 0 0;
+  font-size: 28px;
+  color: var(--text-2);
+}
+
+/* A shared camera's page: why nothing on it can be changed. */
+.cs-shared {
+  margin: 12px 0 0;
+}
+
+/*
+ * The snooze choices under their row (Settings' buttons, narrower): the four durations fit on one
+ * line of the column (816 px at 1920); Stop snooze, while snoozed, wraps to the next. Margins space
+ * them (no flex gap on Chromium 68).
+ */
+.cs-choices {
+  flex-wrap: wrap;
+  padding: 24px 0 0;
+}
+
+.cs-choices .btn {
+  margin: 0 16px 24px 0;
+  padding: 0 24px;
+}
+
+/* ---- Doorbell lights (Philips Hue) ---- */
+
+/* Taller than the screen once areas are listed: the focused item scrolls into view. */
+.hue {
+  overflow-y: auto;
+  padding-bottom: 40px;
+}
+
+.hue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1500px;
+  margin-bottom: 16px;
+}
+
+.hue-title {
+  margin-bottom: 4px;
+}
+
+.hue-sub {
+  font-size: 30px;
+  color: var(--text-2);
+}
+
+.hue-text {
+  margin-bottom: 8px;
+}
+
+.hue-tm {
+  margin-top: 8px;
+}
+
+.hue-status {
+  margin: 0 0 16px;
+  font-size: 30px;
+}
+
+.hue-press {
+  display: flex;
+  align-items: center;
+}
+
+.hue-count {
+  min-width: 120px;
+  margin-right: 32px;
+  font-size: 96px;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--accent);
+  text-align: center;
+}
+
+.hue-watching {
+  margin-top: 16px;
+}
+
+.hue-hint {
+  margin-top: 8px;
+}
+
+.hue-ip {
+  max-width: 600px;
+}
+
+.hue-areas {
+  flex-wrap: wrap;
+  max-width: 1600px;
+}
+
+.hue-areas .set-opt {
+  margin-bottom: 16px;
+}
+
+/* The mark: the owner-supplied logo on a light plate (its blue wordmark is too dark on the
+   dark theme), or a bulb and the words when there is no logo. */
+.hue-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.hue-plate {
+  display: inline-flex;
+  padding: 8px 14px;
+  background: var(--logo-plate);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+}
+
+.hue-logo {
+  display: block;
+  height: 64px;
+  width: auto;
+}
+
+.hue-bulb {
+  margin-right: 12px;
+  font-size: 56px;
+  color: var(--accent);
+}
+
+.hue-words {
+  font-size: 32px;
+  font-weight: 500;
+}
+
+/* ---- Before You Continue ---- */
+
+.byc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 40px 96px 0;
+}
+
+.byc-title {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 500;
+}
+
+.byc-sub {
+  margin: 4px 0 20px;
+  font-size: 32px;
+  color: var(--text-2);
+}
+
+.byc-points {
+  max-width: 1600px;
+  margin: 0 0 20px;
+  padding: 0 0 0 36px;
+}
+
+.byc-point {
+  margin-bottom: 10px;
+  font-size: 30px;
+  line-height: 1.3;
+}
+
+.byc-check {
+  display: flex;
+  align-items: center;
+  max-width: 1600px;
+  box-sizing: border-box;
+  margin-bottom: 24px;
+  padding: 14px 28px;
+  font-size: 30px;
+  line-height: 1.3;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.byc-check-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.byc-row {
+  display: flex;
+  margin-bottom: 20px;
+}
+
+/* ---- Legal reader ---- */
+
+.legal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 24px 96px 0;
+}
+
+.legal-meta {
+  height: 48px;
+  font-size: 28px;
+  color: var(--text-2);
+}
+
+.legal-scroll {
+  height: 960px;
+  overflow: hidden;
+}
+
+.legal-body {
+  max-width: 1500px;
+  padding-bottom: 120px;
+}
+
+.legal-h1 {
+  margin: 0 0 16px;
+  font-size: 48px;
+  font-weight: 500;
+}
+
+.legal-h2 {
+  margin: 32px 0 12px;
+  font-size: 36px;
+  font-weight: 500;
+}
+
+.legal-h3 {
+  margin: 24px 0 10px;
+  font-size: 32px;
+  font-weight: 500;
+}
+
+.legal-p {
+  margin: 0 0 16px;
+  font-size: 30px;
+  line-height: 1.4;
+}
+
+.legal-li {
+  display: flex;
+  margin: 0 0 10px 24px;
+  font-size: 30px;
+  line-height: 1.4;
+}
+
+.legal-mark {
+  flex: none;
+  width: 32px;
+}
+
+.legal-oli {
+  list-style: decimal;
+  counter-increment: legal-n;
+}
+
+.legal-oli::before {
+  flex: none;
+  min-width: 40px;
+  content: counter(legal-n) ".";
+}
+
+.legal-body {
+  counter-reset: legal-n;
+}
+
+.legal-h2,
+.legal-h3 {
+  counter-reset: legal-n;
+}
+
+.legal-li-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- Siren (live view control bar + banner) ---- */
+.cb.cb-wide {
+  --cb-w: 680px;
+}
+.cb-btn.cb-siren {
+  width: auto;
+  min-width: 56px;
+  padding: 0 28px;
+  font-size: 28px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--on-primary);
+  background: var(--negative);
+  border-radius: 28px;
+}
+.cb-btn.cb-siren.focused {
+  border-color: var(--overlay-text);
+  background: var(--negative);
+}
+/*
+ * The siren's own overlay (top right, above every other layer of the live view and the doorbell
+ * banner): "Siren on N s", the one Stop siren, and any siren error. It never depends on the stream.
+ */
+.siren-box {
+  position: absolute;
+  top: 40px;
+  right: 48px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.siren-banner,
+.siren-error {
+  padding: 12px 32px;
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--on-primary);
+  background: var(--negative);
+  border-radius: 16px;
+}
+.siren-error {
+  margin-top: 16px;
+  max-width: 900px;
+}
+/* Light's note (it could not switch, or could not refresh), under any siren message. */
+.light-msg {
+  margin-top: 16px;
+  max-width: 900px;
+  padding: 12px 32px;
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--overlay-text);
+  background: var(--overlay-bg);
+  border-radius: 16px;
+}
+.siren-stop {
+  box-sizing: border-box;
+  min-height: 72px;
+  margin-top: 16px;
+  padding: 0 40px;
+  font-family: inherit;
+  font-size: 36px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--on-primary);
+  background: var(--negative);
+  border: 4px solid var(--overlay-bg);
+  border-radius: 36px;
+}
+.siren-stop.focused {
+  border-color: var(--overlay-text);
+}
+.siren-count {
+  margin-left: 16px;
+}
+
+/* Reply button and the Replies panel (live view). Overlay tokens only; text 28px or larger. */
+.cb.cb-reply-wide {
+  --cb-w: 640px;
+}
+.cb.cb-wide.cb-reply-wide {
+  --cb-w: 880px;
+}
+.cb-btn.cb-reply {
+  width: auto;
+  min-width: 56px;
+  padding: 0 28px;
+  font-size: 28px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--overlay-text);
+  background: var(--overlay-pill);
+  border-radius: 28px;
+}
+.cb-btn.cb-reply.focused {
+  border-color: var(--overlay-text);
+  background: var(--overlay-hover);
+}
+/* While the siren sounds Reply stays in place but does nothing. */
+.cb-btn.cb-reply.is-disabled {
+  opacity: 0.5;
+}
+
+/* Zoom (camera zoom): a text pill like Reply, after Sound. Each bar width grows by its 192px slot. */
+.cb.cb-zoom-wide {
+  --cb-w: 640px;
+}
+.cb.cb-zoom-wide.cb-reply-wide {
+  --cb-w: 832px;
+}
+.cb.cb-zoom-wide.cb-wide {
+  --cb-w: 872px;
+}
+.cb.cb-zoom-wide.cb-wide.cb-reply-wide {
+  --cb-w: 1072px;
+}
+.cb-btn.cb-zoom {
+  width: auto;
+  min-width: 56px;
+  padding: 0 28px;
+  font-size: 28px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--overlay-text);
+  background: var(--overlay-pill);
+  border-radius: 28px;
+}
+.cb-btn.cb-zoom.focused {
+  border-color: var(--overlay-text);
+  background: var(--overlay-hover);
+}
+/* While the siren sounds Zoom stays in place but does nothing. */
+.cb-btn.cb-zoom.is-disabled {
+  opacity: 0.5;
+}
+
+/* Camera info (the camera's read-only info page): a text pill like Zoom, before Siren. It adds its own slot. */
+.cb.cb-info-wide {
+  --cb-info: 288px;
+}
+/* Camera settings (an owned camera): the longer label, about 56px more at 28px bold. */
+.cb.cb-info-long {
+  --cb-info: 344px;
+}
+.cb-btn.cb-info {
+  width: auto;
+  min-width: 56px;
+  padding: 0 28px;
+  font-size: 28px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--overlay-text);
+  background: var(--overlay-pill);
+  border-radius: 28px;
+}
+.cb-btn.cb-info.focused {
+  border-color: var(--overlay-text);
+  background: var(--overlay-hover);
+}
+/* While the siren sounds Camera info stays in place but does nothing. */
+.cb-btn.cb-info.is-disabled {
+  opacity: 0.5;
+}
+/* Move (camera controls): a text pill like Zoom, after it. It adds its own slot. */
+.cb.cb-move-wide {
+  --cb-move: 192px;
+}
+.cb-btn.cb-move {
+  width: auto;
+  min-width: 56px;
+  padding: 0 28px;
+  font-size: 28px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--overlay-text);
+  background: var(--overlay-pill);
+  border-radius: 28px;
+}
+.cb-btn.cb-move.focused {
+  border-color: var(--overlay-text);
+  background: var(--overlay-hover);
+}
+/* While the siren sounds, or with no session to move with, Move stays in place but does nothing. */
+.cb-btn.cb-move.is-disabled {
+  opacity: 0.5;
+}
+/*
+ * Light (the camera's own spotlight / floodlight): a text pill like Reply, before Siren. It adds its
+ * own slot. Lit (is-on) while Ring says the light is on.
+ */
+.cb.cb-light-wide {
+  --cb-light: 192px;
+}
+.cb-btn.cb-light {
+  width: auto;
+  min-width: 56px;
+  padding: 0 28px;
+  font-size: 28px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--overlay-text);
+  background: var(--overlay-pill);
+  border-radius: 28px;
+}
+.cb-btn.cb-light.focused {
+  border-color: var(--overlay-text);
+  background: var(--overlay-hover);
+}
+.cb-btn.cb-light.is-on,
+.cb-btn.cb-light.is-on.focused {
+  color: #121212;
+  background: var(--caution);
+}
+/* The white focus border hardly shows on the yellow fill: a dark ring inside it marks the focus. */
+.cb-btn.cb-light.is-on.focused {
+  box-shadow: inset 0 0 0 4px #121212;
+}
+/* Switching: Light stays in place but does nothing until Ring answers. */
+.cb-btn.cb-light.is-disabled {
+  opacity: 0.5;
+}
+
+/*
+ * The framing box has the keys: the bar stays where it is, but takes no pointer input and shows no
+ * focus ring (each button keeps its own resting look).
+ */
+.cb.cb-inert {
+  pointer-events: none;
+}
+.cb.cb-inert .cb-btn.focused {
+  border-color: transparent;
+  background: transparent;
+}
+.cb.cb-inert .cb-btn.cb-reply.focused,
+.cb.cb-inert .cb-btn.cb-zoom.focused,
+.cb.cb-inert .cb-btn.cb-move.focused,
+.cb.cb-inert .cb-btn.cb-info.focused,
+.cb.cb-inert .cb-btn.cb-light.focused {
+  background: var(--overlay-pill);
+}
+.cb.cb-inert .cb-btn.cb-light.is-on.focused {
+  background: var(--caution);
+  box-shadow: none;
+}
+.cb.cb-inert .cb-btn.cb-siren.focused {
+  background: var(--negative);
+}
+
+.replies {
+  position: absolute;
+  right: 48px;
+  top: 160px;
+  bottom: 200px;
+  z-index: 5;
+  width: 600px;
+  box-sizing: border-box;
+  padding: 24px 28px;
+  overflow-y: auto;
+  color: var(--overlay-text);
+  background: var(--overlay-bg);
+  border-radius: 32px;
+}
+.replies-title {
+  margin: 0 0 12px;
+  font-size: 36px;
+  font-weight: 700;
+}
+.replies-loading {
+  padding: 16px 0;
+  font-size: 28px;
+  color: var(--overlay-text-2);
+}
+.replies-status,
+.replies-error {
+  margin: 0 0 12px;
+  padding: 12px 20px;
+  font-size: 28px;
+  font-weight: 700;
+  border-radius: 16px;
+}
+.replies-status {
+  color: var(--overlay-text);
+  background: var(--overlay-pill);
+}
+.replies-error {
+  color: var(--on-primary);
+  background: var(--negative);
+}
+.reply-heading {
+  margin: 20px 0 4px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--overlay-text-2);
+}
+.reply-item,
+.reply-more {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 64px;
+  margin: 8px 0 0;
+  padding: 12px 20px;
+  font-size: 28px;
+  line-height: 1.25;
+  text-align: left;
+  color: var(--overlay-text);
+  background: transparent;
+  border: 4px solid transparent;
+  border-radius: 16px;
+}
+.reply-more {
+  margin-top: 20px;
+  font-weight: 700;
+}
+.reply-item.focused,
+.reply-more.focused {
+  border-color: var(--overlay-text);
+  background: var(--overlay-hover);
+}
+.reply-item.is-disabled {
+  opacity: 0.5;
+}
+
+/* Multi-view question: Choose cameras or Shuffle. */
+.choice {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 48px 96px 0;
+}
+
+.choice-title {
+  margin: 0 0 40px;
+  font-size: 48px;
+  font-weight: 500;
+}
+
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  max-width: 1100px;
+}
+
+.choice-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 24px;
+  padding: 24px 40px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 24px;
+  cursor: pointer;
+}
+
+.choice-name {
+  font-size: 40px;
+  font-weight: 500;
+}
+
+.choice-hint {
+  margin-top: 6px;
+  font-size: 30px;
+  color: var(--text-2);
+}
+
+/* ---- Multi-view Shuffle (black in both themes). Squares are placed by Shuffle's inline px rects;
+   the one <video> lies over the main square, under its outline and the labels. ---- */
+
+/* Until the main camera's first frame the video is hidden and the square shows its still. */
+.sh-video.sh-wait {
+  opacity: 0;
+}
+
+.sh-outline {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 6px solid var(--accent);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.live-pill.sh-live {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  margin-left: 0;
+}
+.live-pill.sh-live-single {
+  z-index: 3;
+  top: 40px;
+  right: 48px;
+}
+
+/* When the still was fetched (top right; the name stops short of it). */
+.sh-tile .mv-name {
+  right: 128px;
+}
+.sh-time {
+  position: absolute;
+  z-index: 2;
+  right: 16px;
+  top: 14px;
+  padding: 2px 14px;
+  font-size: 28px;
+  color: var(--overlay-text);
+  background: var(--overlay-bg);
+  border-radius: 20px;
+}
+
+/* Connecting… / Reconnecting… on the main square, over its still. */
+.sh-state {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  text-align: center;
+}
+.sh-pill {
+  display: inline-block;
+  padding: 6px 24px;
+  font-size: 30px;
+  color: var(--overlay-text);
+  background: var(--overlay-bg);
+  border-radius: 28px;
+}
+
+/*
+ * "Garden is live · next in 0:42". Four-camera layouts: a pill over the tiles, centred at the bottom
+ * (SH_PILL_BOTTOM / SH_PILL_HEIGHT in Shuffle.tsx; the bottom row's labels lift above it). One
+ * camera: a band over the top of the picture.
+ */
+.sh-label {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 40px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 32px;
+  font-weight: 600;
+  color: var(--overlay-text);
+}
+.sh-label:not(.sh-label-top) > span {
+  display: inline-block;
+  line-height: 40px;
+  padding: 8px 28px;
+  background: var(--overlay-bg);
+  border-radius: 32px;
+}
+.sh-label.sh-label-top {
+  top: 0;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  height: auto;
+  display: block;
+  text-align: left;
+  padding: 40px 240px 80px 48px;
+  font-size: 36px;
+  text-overflow: ellipsis;
+  background: var(--overlay-gradient);
+  text-shadow: 0 2px 6px #000;
+}
+
+/* One camera: the Live view bar look, with Sound only. */
+.cb.sh-sound {
+  --cb-w: 152px;
+}
+
+.sh-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.sh-empty-msg {
+  max-width: 1200px;
+  margin: 0 0 24px;
+  font-size: 40px;
+  line-height: 1.3;
+}
+.sh-empty-hint {
+  margin: 0;
+  font-size: 30px;
+  color: var(--overlay-text-2);
+}
+
+/*
+ * A still tile's corner badge: like the LIVE pill, but neutral, smaller and see-through.
+ * "SNAPSHOT · updates in 0:42". 24 px is the owner's override of the 28 px minimum, for this badge only.
+ */
+.snap-badge {
+  position: absolute;
+  z-index: 2;
+  left: 16px;
+  bottom: 12px;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 3px 16px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--overlay-text-2);
+  background: var(--overlay-pill-soft);
+  border-radius: 20px;
+}
+
+/*
+ * While an overlay shows over a tile's bottom (Shuffle's "next in" pill, Multi-view's bottom bar),
+ * the tile's bottom-anchored labels rise above it by --lift (set per tile) and drop back when it
+ * hides, so nothing overlaps. Legacy: reduced motion, so they jump.
+ */
+/* (Only the labels move, never a tile: the motion lint keeps .mv-tile selectors still. Same
+   specificity as motion.css's reduced-motion `.mv *` rule, which comes later and so wins on legacy.) */
+.mv .snap-badge,
+.mv .sh-state {
+  transition: transform var(--t-enter) var(--ease-out);
+}
+.mv .mv-signal {
+  transition: opacity var(--t-enter) var(--ease-out), transform var(--t-enter) var(--ease-out);
+}
+.lifted .snap-badge,
+.lifted .mv-signal,
+.lifted .sh-state {
+  transform: translateY(calc(-1 * var(--lift)));
+}
+
+/*
+ * ---- Camera zoom (ZoomLayer). The area fills the screen (or the Player's stage); the layer
+ * (.zoom) is where the picture is drawn in it (inline px, from the video's own size), and the pane
+ * around the video is scaled and moved (transform-origin
+ * top left, see zoomModel.toTransform) and always glides (--t-zoom, --ease-zoom); the layer clips it,
+ * so the picture never spills over. Badge and map: bottom right, clear of the control bar. ----
+ */
+.zoom-area {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.zoom {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.zoom-pane {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+  transition: transform var(--t-zoom) var(--ease-zoom);
+}
+
+.zoom-chrome {
+  position: absolute;
+  right: 48px;
+  bottom: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.zoom-badge {
+  margin-bottom: 12px;
+  padding: 4px 20px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--overlay-text);
+  background: var(--overlay-bg);
+  border-radius: 24px;
+}
+/* 320 × 180 (ZoomLayer MAP_W/MAP_H). Inside, .zoom-map-pic has the picture's shape (inline px), so the frame lines up. */
+.zoom-map {
+  position: relative;
+  width: 320px;
+  height: 180px;
+  overflow: hidden;
+  background: var(--overlay-bg);
+  border: 8px solid transparent;
+  border-radius: 24px;
+}
+.zoom-map-pic {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.zoom-map-still {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 16px;
+}
+.zoom-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid var(--overlay-text);
+  border-radius: 4px;
+}
+
+/* The framing box: half the picture (BOX_LEVEL 2), so the box and each side panel are 50% high. */
+.zoom-box-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  animation: scrim-in var(--t-enter) var(--ease-out) backwards;
+}
+.zoom-dim,
+.zoom-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transition: transform var(--t-zoom) var(--ease-out);
+}
+.zoom-dim {
+  background: var(--overlay-bg-soft);
+}
+.zoom-dim-row {
+  height: 50%;
+}
+.zoom-box {
+  box-sizing: border-box;
+  width: 50%;
+  height: 50%;
+  border: 4px solid var(--accent);
+  border-radius: 8px;
+}
+/* Legacy: the box steps without a glide (five moving layers over live video on the old GPU). */
+[data-motion="reduced"] .zoom-dim,
+[data-motion="reduced"] .zoom-box {
+  transition: none;
+}
+
+/*
+ * Move mode (camera controls): a slim hint above the bar (bottom centre), an arrow pad on the right
+ * (vertically centred, clear of the zoom badge and map at the bottom right) and, under the pad, the
+ * position read after the last step. None of it fades while Move mode is on. Overlay tokens only;
+ * text 28px or larger.
+ */
+.move-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 176px;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: 8px 32px;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 48px;
+  white-space: nowrap;
+  color: var(--overlay-text);
+  background-color: var(--overlay-bg);
+  border-radius: 32px;
+}
+/* The doorbell pop-up's bar sits above its banner (bottom 200px): the hint goes above that. */
+.doorbell .move-hint {
+  bottom: 328px;
+}
+.move-pad {
+  position: absolute;
+  right: 96px;
+  top: 50%;
+  z-index: 5;
+  width: 240px;
+  height: 240px;
+  margin-top: -120px;
+  background-color: var(--overlay-bg);
+  border-radius: 50%;
+}
+/* Each arrow is a CSS triangle, 40px deep, pointing out from the pad's centre. */
+.move-arrow {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border: 28px solid transparent;
+  opacity: 0.85;
+}
+.move-up {
+  left: 92px;
+  top: 12px;
+  border-top-width: 0;
+  border-bottom: 40px solid var(--overlay-text);
+}
+.move-down {
+  left: 92px;
+  bottom: 12px;
+  border-bottom-width: 0;
+  border-top: 40px solid var(--overlay-text);
+}
+.move-left {
+  left: 12px;
+  top: 92px;
+  border-left-width: 0;
+  border-right: 40px solid var(--overlay-text);
+}
+.move-right {
+  right: 12px;
+  top: 92px;
+  border-right-width: 0;
+  border-left: 40px solid var(--overlay-text);
+}
+/* The arrow whose step is in flight lights up; the others dim until the camera answers. */
+.move-pad[data-moving] .move-arrow {
+  opacity: 0.35;
+}
+.move-pad[data-moving="up"] .move-up {
+  opacity: 1;
+  border-bottom-color: var(--accent);
+}
+.move-pad[data-moving="down"] .move-down {
+  opacity: 1;
+  border-top-color: var(--accent);
+}
+.move-pad[data-moving="left"] .move-left {
+  opacity: 1;
+  border-right-color: var(--accent);
+}
+.move-pad[data-moving="right"] .move-right {
+  opacity: 1;
+  border-left-color: var(--accent);
+}
+.move-pos {
+  position: absolute;
+  right: 96px;
+  top: 50%;
+  z-index: 5;
+  width: 240px;
+  margin-top: 136px;
+  padding: 4px 0;
+  font-size: 28px;
+  line-height: 40px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--overlay-text-2);
+  background-color: var(--overlay-bg);
+  border-radius: 24px;
+}

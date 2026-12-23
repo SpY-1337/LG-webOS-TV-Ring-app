@@ -1,0 +1,264 @@
+/*
+ * Motion (Task 19). Disney's principles, translated for a TV remote:
+ *   slow in / slow out   ease-out entrances (--t-enter), ease-in exits (--t-exit), never linear
+ *   exaggeration         focus grows to --focus-scale on --ease-overshoot (peaks a little past it)
+ *   anticipation         OK squashes the item (.pressed) for --t-press before the action runs
+ *   follow-through       list items cascade in, --stagger apart, the first 10 only
+ *   staging              screens rise and fade in; Back reverses; a gradient sits behind text on video
+ *
+ * Rules: only transform and opacity ever animate (tests/ui/motion.test.ts lints this file and
+ * app.css). Nothing with a <video> or <canvas> moves: video screens have no entrance or exit, and
+ * multi-view stands still on the legacy build. The one exception is camera zoom, which the user
+ * drives: its pane (.zoom-pane, around the video) glides for --t-zoom on --ease-zoom, and always
+ * glides, legacy too: webOS 5's video plane only follows a zoom it glides into (200 ms linear
+ * there, the one linear motion; measured on the TV). Keep the durations in step with
+ * src/ui/motion.ts.
+ */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.64, 0, 0.78, 0);
+  --ease-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-enter: 200ms;
+  --t-exit: 150ms;
+  --t-focus: 180ms;
+  --t-press: 90ms;
+  --stagger: 30ms;
+  /* Camera zoom and pan: a short, calm glide (camera zoom spec, "subtle but pretty"). */
+  --t-zoom: 250ms;
+  --ease-zoom: var(--ease-out);
+  --focus-scale: 1.05;
+  --press-scale: 0.97;
+  /* The only icon sizes. */
+  --icon-s: 32px;
+  --icon-m: 40px;
+  --icon-l: 56px;
+}
+
+/* Legacy build (webOS 5, Chromium 68): 60% durations, no cascades, nothing moves in multi-view. */
+[data-motion="reduced"] {
+  --t-enter: 120ms;
+  --t-exit: 90ms;
+  --t-focus: 108ms;
+  --t-press: 54ms;
+  --stagger: 0ms;
+  --t-zoom: 200ms;
+  --ease-zoom: linear;
+}
+
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes screen-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(24px); }
+}
+
+@keyframes item-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes breathe {
+  from { opacity: 1; }
+  to { opacity: 0.55; }
+}
+
+/* ---- Screens. `backwards`, not `both`: once done, nothing pins a transform on the screen. ---- */
+
+.screen-enter {
+  z-index: 2;
+  animation: screen-in var(--t-enter) var(--ease-out) backwards;
+}
+
+/* A closed screen: off the stack and inactive, it only plays this before it unmounts. */
+.screen-exit {
+  z-index: 1;
+  pointer-events: none;
+  animation: screen-out var(--t-exit) var(--ease-in) both;
+}
+
+/* ---- Cascades: on wrappers, so an item's own focus transform is never overridden. ---- */
+
+.cascade {
+  animation: item-in var(--t-enter) var(--ease-out) backwards;
+  animation-delay: calc(var(--i) * var(--stagger));
+}
+
+[data-motion="reduced"] .cascade {
+  animation: none;
+}
+
+/* ---- Focus: the item grows with a little overshoot; its ring (a pseudo-element) fades and settles. ---- */
+
+.btn,
+.cam-card,
+.hist-chip,
+.hist-row,
+.cs-ctl,
+.set-opt,
+.mvp-row,
+.byc-check,
+.field-box {
+  position: relative;
+  transition: transform var(--t-focus) var(--ease-overshoot);
+}
+
+.btn::after,
+.cam-card::after,
+.hist-chip::after,
+.hist-row::after,
+.cs-ctl::after,
+.set-opt::after,
+.mvp-row::after,
+.byc-check::after,
+.field-box::after {
+  content: '';
+  position: absolute;
+  /* 6px ring, 4px clear of a 2px border: where the old outline sat. */
+  top: -12px;
+  left: -12px;
+  right: -12px;
+  bottom: -12px;
+  border: 6px solid var(--accent);
+  border-radius: var(--ring-radius, 24px);
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity var(--t-focus) var(--ease-out), transform var(--t-focus) var(--ease-overshoot);
+  pointer-events: none;
+}
+
+.btn.focused,
+.cam-card.focused,
+.hist-chip.focused,
+.hist-row.focused,
+.cs-ctl.focused,
+.set-opt.focused,
+.mvp-row.focused,
+.byc-check.focused,
+.field-box.focused {
+  outline: none;
+  transform: scale(var(--focus-scale));
+}
+
+.btn.focused::after,
+.cam-card.focused::after,
+.hist-chip.focused::after,
+.hist-row.focused::after,
+.cs-ctl.focused::after,
+.set-opt.focused::after,
+.mvp-row.focused::after,
+.byc-check.focused::after,
+.field-box.focused::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/*
+ * Full motion only: cards and buttons keep their own layer, so a focus move just composites (on the
+ * webOS 23 TV, promoting a card with its snapshot at each move cost a ~170 ms frame). Few elements,
+ * so little memory; never on the legacy build, and never on long lists.
+ */
+[data-motion="full"] .cam-card,
+[data-motion="full"] .btn {
+  will-change: transform;
+}
+
+/* Anticipation: OK squashes the item quickly; letting go springs back on the overshoot. */
+.btn.pressed,
+.cam-card.pressed,
+.hist-chip.pressed,
+.hist-row.pressed,
+.cs-ctl.pressed,
+.set-opt.pressed,
+.mvp-row.pressed,
+.byc-check.pressed {
+  transform: scale(var(--press-scale));
+  transition-duration: var(--t-press);
+  transition-timing-function: var(--ease-out);
+}
+
+/* The ring hugs each shape: its radius plus the 10px it sits outside. */
+.btn { --ring-radius: 54px; }
+.cam-card { --ring-radius: 26px; }
+.hist-chip,
+.set-opt { --ring-radius: 50px; }
+.hist-row,
+.cs-ctl { --ring-radius: 22px; }
+.mvp-row,
+.byc-check { --ring-radius: 26px; }
+.field-box { --ring-radius: 18px; }
+
+/* Wide items grow less, so they stay inside their lists. */
+.hist-row,
+.cs-ctl,
+.byc-check { --focus-scale: 1.015; }
+.mvp-row,
+.auth-form .btn,
+.field-box { --focus-scale: 1.02; }
+
+/* The field's own outline gives way to the box's ring. */
+.field-input.focused {
+  outline: none;
+}
+
+/* ---- The Yes/No dialog: the scrim fades in and the card pops in with a little overshoot. ---- */
+
+@keyframes scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.dialog-scrim {
+  animation: scrim-in var(--t-enter) var(--ease-out) backwards;
+}
+
+.dialog {
+  animation: dialog-in var(--t-enter) var(--ease-overshoot) backwards;
+}
+
+/*
+ * ---- The notice slot (doorbell bar): it drops in from above the top edge and slides back up when
+ * it closes. Its thumbnail is still connecting while it drops (no frames yet), and stopped before it
+ * leaves, so no playing video moves. Legacy: the reduced (60%) durations. ----
+ */
+
+@keyframes notice-in {
+  from { opacity: 0; transform: translateY(-240px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes notice-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-240px); }
+}
+
+.notice {
+  animation: notice-in var(--t-enter) var(--ease-out) backwards;
+}
+
+.notice.is-leaving {
+  pointer-events: none;
+  animation: notice-out var(--t-exit) var(--ease-in) both;
+}
+
+/* ---- Loading ---- */
+
+.loading-text {
+  animation: breathe 1200ms var(--ease-in) infinite alternate;
+}
+
+/* ---- Video screens: only their overlays fade, and multi-view stands still on the legacy build. ---- */
+
+[data-motion="reduced"] .mv *,
+[data-motion="reduced"] .mv *::after {
+  transition: none;
+  animation: none;
+}

@@ -1,0 +1,6 @@
+{
+  "name": "com.family.ringtv.hue",
+  "version": "1.0.0",
+  "description": "Doorbell lights: Philips Hue blue breathe for Ring for LG TV",
+  "main": "service.js"
+}
